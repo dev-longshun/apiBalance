@@ -19,11 +19,16 @@ type Config struct {
 type AdminConfig struct {
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
+	// Cloudflare Turnstile 人机验证；两个都填才启用，留空则登录页不显示验证
+	TurnstileSiteKey   string `yaml:"turnstile_site_key"`
+	TurnstileSecretKey string `yaml:"turnstile_secret_key"`
 }
 
 type ServerConfig struct {
 	Host string `yaml:"host"` // 监听地址，空则 0.0.0.0；用 network_mode: host 部署时可设 127.0.0.1
 	Port int    `yaml:"port"`
+	// 只信任这些来源转发的 X-Real-IP（登录限流按真实 IP 计）；默认本机与内网段
+	TrustedProxies []string `yaml:"trusted_proxies"`
 }
 
 type DatabaseConfig struct {
@@ -126,5 +131,11 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("QS_ADMIN_PASSWORD"); v != "" {
 		cfg.Admin.Password = v
+	}
+	if v := os.Getenv("QS_TURNSTILE_SITE_KEY"); v != "" {
+		cfg.Admin.TurnstileSiteKey = v
+	}
+	if v := os.Getenv("QS_TURNSTILE_SECRET_KEY"); v != "" {
+		cfg.Admin.TurnstileSecretKey = v
 	}
 }

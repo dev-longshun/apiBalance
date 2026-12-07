@@ -51,6 +51,7 @@ header h1 { font-size: 1.5rem; font-weight: 700; }
 .login-overlay { position: fixed; inset: 0; background: #f1f5f9; display: flex; align-items: center; justify-content: center; z-index: 300; }
 .login-box { background: #fff; border-radius: 16px; padding: 32px; width: 90%; max-width: 360px; box-shadow: 0 4px 24px rgba(0,0,0,0.1); text-align: center; }
 .login-box h2 { font-size: 1.3rem; margin-bottom: 4px; }
+.login-turnstile { display: flex; justify-content: center; margin-bottom: 12px; min-height: 65px; }
 .login-error { color: #ef4444; font-size: 0.85rem; margin-bottom: 12px; text-align: left; }
 @media (max-width: 600px) {
   .stats { grid-template-columns: 1fr; }

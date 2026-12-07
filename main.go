@@ -49,12 +49,13 @@ func main() {
 	siteHandler := handler.NewSiteHandler(srv.Sites, srv.Thresholds, chk)
 	checkHandler := handler.NewCheckHandler(srv.Sites, srv.Thresholds, chk)
 	settingHandler := handler.NewSettingHandler(srv.Settings, srv.Sites)
-	authHandler := handler.NewAuthHandler(srv.Settings)
+	authHandler := handler.NewAuthHandler(srv.Settings, cfg.Admin.TurnstileSiteKey, cfg.Admin.TurnstileSecretKey)
 
 	// seed config file settings into DB (only if DB has no value yet)
 	seedSettings(srv.Settings, cfg)
 
 	srv.RegisterAPI(func(api *gin.RouterGroup) {
+		api.GET("/auth-config", authHandler.AuthConfig)
 		api.POST("/login", authHandler.Login)
 		api.POST("/logout", authHandler.Logout)
 

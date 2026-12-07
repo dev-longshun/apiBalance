@@ -341,10 +341,70 @@ function setLoginError(msg) {
   el.style.display = msg ? '' : 'none';
 }
 
+// ---- Cloudflare Turnstile（后端配置了 key 才启用）----
+let turnstileSiteKey = null; // null = 尚未读取配置
+let turnstileWidgetId = null;
+let turnstileToken = '';
+
+async function loadAuthConfig() {
+  if (turnstileSiteKey !== null) return;
+  try {
+    const res = await fetch(API + '/auth-config');
+    const data = await res.json();
+    turnstileSiteKey = (data && data.turnstile_site_key) || '';
+  } catch (_) {
+    turnstileSiteKey = null; // 下次打开登录页再试
+  }
+}
+
+function loadTurnstileScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (window._turnstileLoading) return window._turnstileLoading;
+  window._turnstileLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => { window._turnstileLoading = null; reject(new Error('人机验证加载失败')); };
+    document.head.appendChild(s);
+  });
+  return window._turnstileLoading;
+}
+
+async function renderTurnstile() {
+  await loadAuthConfig();
+  const box = document.getElementById('login-turnstile');
+  if (!turnstileSiteKey) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  try {
+    await loadTurnstileScript();
+  } catch (e) {
+    setLoginError(e.message + '，请检查网络后刷新页面');
+    return;
+  }
+  turnstileToken = '';
+  if (turnstileWidgetId !== null) {
+    window.turnstile.reset(turnstileWidgetId);
+    return;
+  }
+  turnstileWidgetId = window.turnstile.render(box, {
+    sitekey: turnstileSiteKey,
+    callback: (token) => { turnstileToken = token; setLoginError(''); },
+    'expired-callback': () => { turnstileToken = ''; },
+    'error-callback': () => { turnstileToken = ''; },
+  });
+}
+
+function resetTurnstile() {
+  turnstileToken = '';
+  if (turnstileWidgetId !== null && window.turnstile) window.turnstile.reset(turnstileWidgetId);
+}
+
 function showLogin() {
   document.getElementById('login-overlay').style.display = 'flex';
   document.getElementById('btn-logout').style.display = 'none';
   setLoginError('');
+  renderTurnstile();
 }
 
 function hideLogin() {
@@ -357,20 +417,24 @@ async function doLogin() {
   const username = document.getElementById('login-username').value.trim();
   const pwd = document.getElementById('login-password').value.trim();
   if (!pwd) { setLoginError('请输入密码'); return; }
+  if (turnstileSiteKey && !turnstileToken) { setLoginError('请先完成人机验证'); return; }
   setLoginError('');
   try {
     const res = await fetch(API + '/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password: pwd }),
+      body: JSON.stringify({ username, password: pwd, turnstile_token: turnstileToken }),
     });
-    const data = await res.json();
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
     if (!res.ok) {
-      const msg = data.error || '登录失败';
+      const msg = data.error || (res.status === 429 ? '尝试太频繁，请稍后再试' : '登录失败');
       setLoginError(msg);
       toast(msg, 'error');
+      resetTurnstile(); // Turnstile token 只能用一次，失败后必须重新验证
       return;
     }
+    turnstileToken = '';
     localStorage.setItem('auth_token', data.token);
     document.getElementById('login-username').value = '';
     document.getElementById('login-password').value = '';
@@ -380,6 +444,7 @@ async function doLogin() {
   } catch (e) {
     setLoginError('网络错误，登录失败');
     toast('登录失败', 'error');
+    resetTurnstile();
   }
 }
 

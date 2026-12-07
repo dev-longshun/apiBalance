@@ -1,6 +1,8 @@
 server:
   host: "0.0.0.0"
   port: 8080
+  # 只信任这些反代来源转发的 X-Real-IP（登录限流按真实 IP 计）；留空默认本机与内网段
+  # trusted_proxies: ["127.0.0.1/32", "172.16.0.0/12"]
 
 database:
   path: "./data/upstream-balance.db"
@@ -26,3 +28,6 @@ email:                 # 余额预警邮件，和 Telegram 同时发；首次启
 admin:
   username: ""
   password: ""
+  # Cloudflare Turnstile 人机验证（登录页）；两个都填才启用，留空则不显示验证
+  turnstile_site_key: ""
+  turnstile_secret_key: ""
